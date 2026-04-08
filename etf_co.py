@@ -9,7 +9,7 @@ global_arr = ['ACN', 'MSFT', 'DIS', 'V', 'NVDA', 'PEP', 'AAPL', 'GOOGL',
               'VOT', 'DGRO', 'SPHD', 'VWO', 'VEA', 'VCLT', 'SPLB', 'IGLB']
 
 STOCK_TICKERS = ['ACN', 'MSFT', 'DIS', 'V', 'NVDA', 'PEP', 'AAPL', 'GOOGL']
-ETF_TICKERS   = ['VOT', 'DGRO', 'SPHD', 'VWO', 'VEA', 'VCLT', 'SPLB', 'IGLB']
+ETF_TICKERS   = ['VOT']
 
 def create_file_name(asset_arr: list) -> str:
     if not asset_arr:
@@ -222,6 +222,137 @@ def plot_rolling_correlation(
     plt.show()
 
 
+def find_most_correlated_etfs(
+    returns: pd.DataFrame,
+    stock_tickers: list[str],
+    etf_tickers: list[str]
+) -> dict[str, tuple[str, float]]:
+    """
+    For each stock, find the ETF with the highest historical return correlation.
+
+    Returns
+    -------
+    dict:
+        {
+            'AAPL': ('VOT', 0.74),
+            'MSFT': ('DGRO', 0.69),
+            ...
+        }
+    """
+    missing_stocks = [t for t in stock_tickers if t not in returns.columns]
+    missing_etfs = [t for t in etf_tickers if t not in returns.columns]
+
+    if missing_stocks:
+        raise ValueError(f"Missing stock tickers in returns: {missing_stocks}")
+    if missing_etfs:
+        raise ValueError(f"Missing ETF tickers in returns: {missing_etfs}")
+
+    stock_etf_corr = returns[stock_tickers].corrwith(returns[etf_tickers], axis=0)  # not what we want directly
+
+    result = {}
+    full_corr = returns[stock_tickers + etf_tickers].corr()
+
+    for stock in stock_tickers:
+        corr_slice = full_corr.loc[stock, etf_tickers]
+        best_etf = corr_slice.idxmax()
+        best_corr = corr_slice.max()
+        result[stock] = (best_etf, best_corr)
+
+    return result
+
+
+def plot_stock_vs_etf_gbm(
+    simulated_paths: dict[str, np.ndarray],
+    stock_to_etf: dict[str, tuple[str, float]],
+    n_paths_to_plot: int = 100
+):
+    """
+    Plot each stock together with its most correlated ETF using GBM simulations.
+
+    Parameters
+    ----------
+    simulated_paths : dict
+        Output of simulate_gbm(), {ticker: array (n_simulations, n_days+1)}
+    stock_to_etf : dict
+        Output of find_most_correlated_etfs(),
+        e.g. {'AAPL': ('VOT', 0.73)}
+    n_paths_to_plot : int
+        Number of sample simulation paths to draw for each series.
+    """
+    n_pairs = len(stock_to_etf)
+    ncols = 2
+    nrows = int(np.ceil(n_pairs / ncols))
+
+    fig, axes = plt.subplots(nrows, ncols, figsize=(18, nrows * 5), sharex=True)
+    axes = np.array(axes).flatten() if n_pairs > 1 else [axes]
+
+    for i, (stock, (etf, hist_corr)) in enumerate(stock_to_etf.items()):
+        ax = axes[i]
+
+        stock_paths = simulated_paths[stock]   # shape: (n_simulations, n_days+1)
+        etf_paths = simulated_paths[etf]
+
+        # Plot a subset of sample paths
+        ax.plot(
+            stock_paths[:n_paths_to_plot].T,
+            alpha=0.06,
+            linewidth=0.6,
+            color='tab:blue'
+        )
+        ax.plot(
+            etf_paths[:n_paths_to_plot].T,
+            alpha=0.06,
+            linewidth=0.6,
+            color='tab:orange'
+        )
+
+        # Mean paths
+        stock_mean = stock_paths.mean(axis=0)
+        etf_mean = etf_paths.mean(axis=0)
+
+        ax.plot(stock_mean, linewidth=2.2, color='tab:blue', label=f'{stock} mean')
+        ax.plot(etf_mean, linewidth=2.2, color='tab:orange', label=f'{etf} mean')
+
+        # Confidence bands
+        stock_p5 = np.percentile(stock_paths, 5, axis=0)
+        stock_p95 = np.percentile(stock_paths, 95, axis=0)
+
+        etf_p5 = np.percentile(etf_paths, 5, axis=0)
+        etf_p95 = np.percentile(etf_paths, 95, axis=0)
+
+        ax.fill_between(
+            range(len(stock_mean)),
+            stock_p5, stock_p95,
+            alpha=0.12,
+            color='tab:blue'
+        )
+        ax.fill_between(
+            range(len(etf_mean)),
+            etf_p5, etf_p95,
+            alpha=0.12,
+            color='tab:orange'
+        )
+
+        ax.set_title(f"{stock} vs {etf} | historical corr = {hist_corr:.2f}")
+        ax.set_xlabel("Days")
+        ax.set_ylabel("Price")
+        ax.legend(fontsize=8)
+        ax.grid(True, alpha=0.25)
+
+    for j in range(i + 1, len(axes)):
+        axes[j].set_visible(False)
+
+    plt.suptitle("GBM Comparison: Each Stock vs Its Most Correlated ETF", fontsize=15)
+    plt.tight_layout()
+    plt.show()
+
+def print_stock_etf_mapping(stock_to_etf: dict[str, tuple[str, float]]):
+    print("\n--- Most Correlated ETF for Each Stock ---")
+    print(f"{'Stock':<8} {'ETF':<8} {'Corr':>8}")
+    print("-" * 26)
+    for stock, (etf, corr_val) in stock_to_etf.items():
+        print(f"{stock:<8} {etf:<8} {corr_val:>8.3f}")
+
 def main():
     file_name = create_file_name(global_arr)
     prices, returns = get_prices_and_returns(file_name)
@@ -236,8 +367,8 @@ def main():
 
     rolling_corrs = rolling_correlation(
         returns,
-        window = (21, 63, 126)  ,
-        pair = None
+        window=(21, 63, 126),
+        pair=None
     )
     plot_rolling_correlation(
         rolling_corrs,
@@ -245,11 +376,23 @@ def main():
         window_labels={21: '1 Month', 63: '3 Months', 126: '6 Months'}
     )
 
+    # Find best ETF match for each stock
+    stock_to_etf = find_most_correlated_etfs(
+        returns=returns,
+        stock_tickers=STOCK_TICKERS,
+        etf_tickers=ETF_TICKERS
+    )
+    print_stock_etf_mapping(stock_to_etf)
 
     # GBM simulation
     np.random.seed(42)
     simulated = simulate_gbm(prices, returns, n_days=252, n_simulations=1000)
+
+    # Original plot for all assets
     plot_gbm(simulated)
+
+    # New comparison plot: each stock vs its corresponding ETF
+    plot_stock_vs_etf_gbm(simulated, stock_to_etf, n_paths_to_plot=100)
 
     # Print summary statistics at the end of the simulation
     print("\n--- Simulation Summary (end of horizon) ---")
@@ -261,7 +404,6 @@ def main():
         print(f"{ticker:<8} {S0:>10.2f} {end.mean():>10.2f} "
               f"{np.median(end):>10.2f} {np.percentile(end,5):>10.2f} "
               f"{np.percentile(end,95):>10.2f}")
-
 
 if __name__ == "__main__":
     main()
