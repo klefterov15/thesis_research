@@ -8,6 +8,9 @@ from hashlib import sha256
 global_arr = ['ACN', 'MSFT', 'DIS', 'V', 'NVDA', 'PEP', 'AAPL', 'GOOGL',
               'VOT', 'DGRO', 'SPHD', 'VWO', 'VEA', 'VCLT', 'SPLB', 'IGLB']
 
+STOCK_TICKERS = ['ACN', 'MSFT', 'DIS', 'V', 'NVDA', 'PEP', 'AAPL', 'GOOGL']
+ETF_TICKERS   = ['VOT', 'DGRO', 'SPHD', 'VWO', 'VEA', 'VCLT', 'SPLB', 'IGLB']
+
 def create_file_name(asset_arr: list) -> str:
     if not asset_arr:
         raise ValueError('You have provided an empty list of tickers')
@@ -15,15 +18,27 @@ def create_file_name(asset_arr: list) -> str:
 
 
 def get_prices_and_returns(file_name: str):
+    """
+    Fetches data for a given list of funds from yfinance and returns a pandas DataFrame
+    :param file_name: String
+    :return: PD DataFrame
+    """
+
+    # Download tickers
+
     try:
+        # If it is created then directly read it.
         coll = pd.read_pickle(file_name)
         print("File found and loaded successfully!")
+
     except FileNotFoundError:
         print("File does not exist, creating a new one.")
         coll = yf.download(global_arr, start="2024-10-01", end="2025-10-01")
         coll.to_pickle(file_name)
 
+    # Should use Adj Close as yfinance advises you to do so !
     price_close = coll['Close']
+
     # Drop tickers with too many missing values
     price_close = price_close.dropna(thresh=int(0.9 * len(price_close)), axis=1)
     returns = price_close.pct_change().dropna()
@@ -125,8 +140,8 @@ def plot_gbm(simulated_paths: dict, n_paths_to_plot: int = 100):
 
 
 def rolling_correlation (result : pd.DataFrame,
-                         window: [21, 63, 126],
-                         pair) ->  dict[str, dict[int, pd.Series]]:
+                         window: tuple[int, ...] = (21, 63, 126),
+                         pair = None) ->  dict[str, dict[int, pd.Series]]:
     from itertools import combinations
     tickers = result.columns.tolist()
 
@@ -136,9 +151,9 @@ def rolling_correlation (result : pd.DataFrame,
 
     for a,b in pair :
         if a not in tickers:
-            raise ValueError("Ticker {a} not found")
+            raise ValueError(f"Ticker {a} not found")
         if b not in tickers:
-            raise ValueError("Ticker {b} not found")
+            raise ValueError(f"Ticker {b} not found")
 
     # calculate prices:
 
