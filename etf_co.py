@@ -353,6 +353,10 @@ def print_stock_etf_mapping(stock_to_etf: dict[str, tuple[str, float]]):
     for stock, (etf, corr_val) in stock_to_etf.items():
         print(f"{stock:<8} {etf:<8} {corr_val:>8.3f}")
 
+
+
+
+
 def main():
     file_name = create_file_name(global_arr)
     prices, returns = get_prices_and_returns(file_name)
