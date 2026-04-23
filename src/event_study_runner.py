@@ -1,8 +1,8 @@
 import numpy as np
 import pandas as pd
 # import warnings
-from src.event_study_config_class import EventStudyConfig
-from src.event_study_result_class import EventStudyResult
+from src.dataclasses.event_study_config_class import EventStudyConfig
+from src.dataclasses.event_study_result_class import EventStudyResult
 import src.utils.computation_utils as utils
 from src.utils.fetch_data import download_data
 from src.utils.split_log_ret import split_log_returns

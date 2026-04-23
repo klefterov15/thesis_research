@@ -1,29 +1,41 @@
+import pandas as pd
 from src.event_study_runner import EventStudyRunner
-from src.event_study_config_class import EventStudyConfig
+from src.dataclasses.event_study_config_class import EventStudyConfig
 
 def main():
-    config = EventStudyConfig(
-        stock_ticker="KKR",
-        etf_ticker="SPY",
-        inclusion_date="2024-10-18",
-        windows_days=252,
-        roll_window=60,
-        simulations=1000
-    )
 
-    runner = EventStudyRunner(config)
-    result = runner.run()
+    window_list = [63, 126, 252, 504]
+    df = pd.read_csv("data/included_companies.csv")
 
-    print("\nRun completed successfully.")
-    print(f"Event date: {result.t_star.date()}")
-    print(f"Pre window length: {len(result.pre)}")
-    print(f"Post window length: {len(result.post)}")
-    print(f"Pre correlation: {result.rho_pre:.3f}")
-    print(f"Post correlation: {result.rho_post:.3f}")
-    print(f"Pre beta: {result.beta_pre:.3f}")
-    print(f"Post beta: {result.beta_post:.3f}")
-    print(f"Chow test: F = {result.F_stat:.3f}, p = {result.p_val:.4f}")
+    results = []
 
+    for row in df.itertuples(index=False):
+        for w in window_list:
+
+            config = EventStudyConfig(
+                stock_ticker=row.ticker,
+                etf_ticker="SPY",
+                inclusion_date=row.inclusion_date,
+                windows_days=w,
+                roll_window=60,
+                simulations=1000
+            )
+
+            runner = EventStudyRunner(config)
+            result = runner.run()
+
+            results.append({
+                "ticker": row.ticker,
+                "window": w,
+                "rho_pre": result.rho_pre,
+                "rho_post": result.rho_post,
+                "beta_pre": result.beta_pre,
+                "beta_post": result.beta_post,
+                "p_value": result.p_val
+            })
+
+    df_results = pd.DataFrame(results)
+    print(df_results)
 
 if __name__ == "__main__":
     main()
