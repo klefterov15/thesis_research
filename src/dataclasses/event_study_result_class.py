@@ -23,6 +23,7 @@ class EventStudyResult:
 
     rho_pre: float
     rho_post: float
+    # rho_delta: float
 
     beta_pre: float
     beta_post: float

@@ -1,11 +1,11 @@
 import pandas as pd
 from src.event_study_runner import EventStudyRunner
 from src.dataclasses.event_study_config_class import EventStudyConfig
-
+from src.utils.computation_utils import plot_delta_rho_histogram
 def main():
 
     window_list = [63, 126, 252, 504]
-    df = pd.read_csv("data/included_companies.csv")
+    df = pd.read_csv("data/included_companies_new.csv")
 
     results = []
 
@@ -29,6 +29,7 @@ def main():
                 "window": w,
                 "rho_pre": result.rho_pre,
                 "rho_post": result.rho_post,
+                # "delta_rho": result.delta_rho,
                 "beta_pre": result.beta_pre,
                 "beta_post": result.beta_post,
                 "p_value": result.p_val
@@ -36,6 +37,6 @@ def main():
 
     df_results = pd.DataFrame(results)
     print(df_results)
-
+    plot_delta_rho_histogram(df_results)
 if __name__ == "__main__":
     main()

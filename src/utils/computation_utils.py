@@ -123,6 +123,8 @@ def realised_corr(paths_a, paths_b, n_pre_steps):
     return float(np.mean(corr_pre_vals)), float(np.mean(corr_post_vals))
 
 
+
+
 def compute_simulated_phase_metrics(paths_stock, paths_etf, n_pre_steps):
     """
     For each simulated path, compute the same metrics as in the main table,
@@ -152,6 +154,7 @@ def compute_simulated_phase_metrics(paths_stock, paths_etf, n_pre_steps):
         r2 = np.zeros(n_sims)
 
         for i in range(n_sims):
+
             s = stock_ret_mat[i]
             e = etf_ret_mat[i]
 
@@ -187,8 +190,10 @@ def compute_percentile(real_value, simulated_values):
 
 
 def compute_empirical_metrics(pre, post):
+
     metrics_pre = {}
     metrics_post = {}
+    metrics_delta = {}
 
     mu_stock_pre, sigma_stock_pre = estimate_gbm_params(pre["Stock"])
     mu_stock_post, sigma_stock_post = estimate_gbm_params(post["Stock"])
@@ -223,7 +228,10 @@ def compute_empirical_metrics(pre, post):
     metrics_pre["R² w/ ETF"] = r2_pre
     metrics_post["R² w/ ETF"] = r2_post
 
-    return metrics_pre, metrics_post
+    metrics_delta["delta_rho"] = rho_post - rho_pre
+    # metrics_delta["delta_beta"] = beta_post - beta_pre
+    # metrics_delta["delta_r2"] = r2_post - r2_pre
+    return metrics_pre, metrics_post, metrics_delta
 
 
 def compare_empirical_to_simulated(emp_pre, emp_post, sim_pre, sim_post):
@@ -239,6 +247,22 @@ def compare_empirical_to_simulated(emp_pre, emp_post, sim_pre, sim_post):
         print(f"{metric:<26}{p_pre:>12.1f}{p_post:>14.1f}")
 
     print(f"{'─'*70}")
+
+def plot_delta_rho_histogram(df_results):
+    plt.figure(figsize=(8, 5))
+
+    plt.hist(df_results["delta_rho"], bins=20, alpha=0.7)
+    plt.axvline(0, color="black", linestyle="--", linewidth=1.5, label="No change")
+    plt.axvline(df_results["delta_rho"].mean(), linestyle="-", linewidth=2, label="Mean Δρ")
+
+    plt.title("Distribution of Δρ across events")
+    plt.xlabel("Δρ = ρ_post - ρ_pre")
+    plt.ylabel("Frequency")
+    plt.legend()
+
+    plt.tight_layout()
+    plt.savefig("diagrams/delta_rho_histogram.png", dpi=150, bbox_inches="tight")
+    plt.show()
 
 
 def plot_metric_histograms(metrics_pre, metrics_post, real_pre, real_post):
@@ -300,7 +324,7 @@ def plot_metric_histograms(metrics_pre, metrics_post, real_pre, real_post):
     )
 
     plt.tight_layout()
-    plt.savefig("simulated_metric_histograms.png", dpi=150, bbox_inches="tight")
+    plt.savefig("diagrams/simulated_metric_histograms.png", dpi=150, bbox_inches="tight")
     plt.show()
 
 
@@ -387,5 +411,5 @@ def plot_results(raw, pre, post, roll_corr, paths_stock, paths_etf,
         fontsize=12, y=1.01
     )
 
-    plt.savefig("inclusion_event_study.png", dpi=150, bbox_inches="tight")
+    plt.savefig("diagrams/inclusion_event_study.png", dpi=150, bbox_inches="tight")
     plt.show()

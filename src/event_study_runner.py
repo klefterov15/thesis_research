@@ -86,7 +86,7 @@ class EventStudyRunner:
         print(f"{'─' * 56}")
 
         # 6. Empirical metrics and percentile comparison
-        emp_metrics_pre, emp_metrics_post = utils.compute_empirical_metrics(pre, post)
+        emp_metrics_pre, emp_metrics_post, emp_metrics_delta = utils.compute_empirical_metrics(pre, post)
         utils.compare_empirical_to_simulated(
             emp_metrics_pre, emp_metrics_post,
             sim_metrics_pre, sim_metrics_post
@@ -121,6 +121,7 @@ class EventStudyRunner:
             simulated_metrics_post=sim_metrics_post,
             rho_pre=rho_pre,
             rho_post=rho_post,
+            # rho_delta=
             beta_pre=beta_pre,
             beta_post=beta_post,
             r2_pre=r2_pre,
