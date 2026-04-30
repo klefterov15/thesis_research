@@ -4,8 +4,33 @@ import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 from scipy import stats
 import statsmodels.api as sm
+from pathlib import Path
 # from src.event_study_config_class import EventStudyConfig
 
+def make_plot_path(
+    plot_name: str,
+    ticker: str | None = None,
+    event_date: str | None = None,
+    window_days: int | None = None,
+    output_dir: str = "diagrams",
+    extension: str = "png"
+):
+    Path(output_dir).mkdir(parents=True, exist_ok=True)
+
+    parts = [plot_name]
+
+    if ticker is not None:
+        parts.append(str(ticker))
+
+    if event_date is not None:
+        parts.append(str(event_date).replace("-", ""))
+
+    if window_days is not None:
+        parts.append(f"{window_days}d")
+
+    filename = "_".join(parts) + f".{extension}"
+
+    return Path(output_dir) / filename
 
 def estimate_gbm_params(log_ret_series):
     mu_daily    = log_ret_series.mean()
@@ -229,8 +254,8 @@ def compute_empirical_metrics(pre, post):
     metrics_post["R² w/ ETF"] = r2_post
 
     metrics_delta["delta_rho"] = rho_post - rho_pre
-    # metrics_delta["delta_beta"] = beta_post - beta_pre
-    # metrics_delta["delta_r2"] = r2_post - r2_pre
+    metrics_delta["delta_beta"] = beta_post - beta_pre
+    metrics_delta["delta_r2"] = r2_post - r2_pre
     return metrics_pre, metrics_post, metrics_delta
 
 
@@ -248,12 +273,16 @@ def compare_empirical_to_simulated(emp_pre, emp_post, sim_pre, sim_post):
 
     print(f"{'─'*70}")
 
-def plot_delta_rho_histogram(df_results):
+def plot_delta_rho_histogram(df_results, output_name: str = "delta_rho_histogram"):
+    output_path = make_plot_path(output_name)
+
     plt.figure(figsize=(8, 5))
 
-    plt.hist(df_results["delta_rho"], bins=20, alpha=0.7)
+    vals = df_results["delta_rho"].dropna()
+
+    plt.hist(vals, bins=20, alpha=0.7)
     plt.axvline(0, color="black", linestyle="--", linewidth=1.5, label="No change")
-    plt.axvline(df_results["delta_rho"].mean(), linestyle="-", linewidth=2, label="Mean Δρ")
+    plt.axvline(vals.mean(), linestyle="-", linewidth=2, label="Mean Δρ")
 
     plt.title("Distribution of Δρ across events")
     plt.xlabel("Δρ = ρ_post - ρ_pre")
@@ -261,11 +290,19 @@ def plot_delta_rho_histogram(df_results):
     plt.legend()
 
     plt.tight_layout()
-    plt.savefig("diagrams/delta_rho_histogram.png", dpi=150, bbox_inches="tight")
+    plt.savefig(output_path, dpi=150, bbox_inches="tight")
     plt.show()
 
 
-def plot_metric_histograms(metrics_pre, metrics_post, real_pre, real_post):
+def plot_metric_histograms(
+    metrics_pre,
+    metrics_post,
+    real_pre,
+    real_post,
+    ticker: str,
+    event_date: str,
+    window_days: int
+):
     """
     Plot histograms of simulated metric distributions for pre vs post,
     and overlay the empirical pre/post values.
@@ -324,14 +361,22 @@ def plot_metric_histograms(metrics_pre, metrics_post, real_pre, real_post):
     )
 
     plt.tight_layout()
-    plt.savefig("diagrams/simulated_metric_histograms.png", dpi=150, bbox_inches="tight")
+    output_path = make_plot_path(
+        plot_name="simulated_metric_histograms",
+        ticker=ticker,
+        event_date=event_date,
+        window_days=window_days
+    )
+
+    plt.savefig(output_path, dpi=150, bbox_inches="tight")
     plt.show()
 
 
 def plot_results(raw, pre, post, roll_corr, paths_stock, paths_etf,
                  t_star, rho_pre, rho_post, beta_pre, beta_post,
                  r2_pre, r2_post, F_stat, p_val,
-                 stock_ticker, etf_ticker, inclusion_date, roll_window, n_sims):
+                 stock_ticker, etf_ticker, inclusion_date, roll_window, n_sims,
+                 window_days):
 
     plt.style.use("seaborn-v0_8-whitegrid")
     fig = plt.figure(figsize=(16, 12))
@@ -411,5 +456,12 @@ def plot_results(raw, pre, post, roll_corr, paths_stock, paths_etf,
         fontsize=12, y=1.01
     )
 
-    plt.savefig("diagrams/inclusion_event_study.png", dpi=150, bbox_inches="tight")
+    output_path = make_plot_path(
+        plot_name="inclusion_event_study",
+        ticker=stock_ticker,
+        event_date=inclusion_date,
+        window_days=window_days
+    )
+
+    plt.savefig(output_path, dpi=150, bbox_inches="tight")
     plt.show()

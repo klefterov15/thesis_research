@@ -1,12 +1,14 @@
 from dataclasses import dataclass
-import pandas as pd
+from typing import Dict, Optional
+
 import numpy as np
-from typing import Dict
+import pandas as pd
+
 
 @dataclass
 class EventStudyResult:
     """
-    Event Study Result contains all parameters that are returned as results.
+    Stores the output of one event-study run.
     """
 
     raw: pd.DataFrame
@@ -17,13 +19,13 @@ class EventStudyResult:
 
     empirical_metrics_pre: Dict[str, float]
     empirical_metrics_post: Dict[str, float]
+    empirical_metrics_delta: Dict[str, float]
 
     simulated_metrics_pre: Dict[str, np.ndarray]
     simulated_metrics_post: Dict[str, np.ndarray]
 
     rho_pre: float
     rho_post: float
-    # rho_delta: float
 
     beta_pre: float
     beta_post: float
@@ -34,7 +36,10 @@ class EventStudyResult:
     F_stat: float
     p_val: float
 
-    paths_stock: np.ndarray
-    paths_etf: np.ndarray
+    paths_stock: Optional[np.ndarray]
+    paths_etf: Optional[np.ndarray]
 
     roll_corr: pd.Series
+
+    realised_corr_pre: Optional[float] = None
+    realised_corr_post: Optional[float] = None

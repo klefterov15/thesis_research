@@ -29,3 +29,8 @@ class EventStudyConfig :
     roll_window: int
     simulations: int
     dt = 1 / 252  # a time step for a day
+    run_simulation: bool = False
+    make_plots: bool = False
+    store_paths: bool = False
+    realised_corr_pre: float | None = None
+    realised_corr_post: float | None = None
