@@ -9,9 +9,9 @@ from src.utils.computation_utils import plot_delta_rho_histogram
 
 def main():
     window_list = [63, 126, 252, 504]
-
-    input_path = Path("data/included_companies_new.csv")
-    output_path = Path("results/window_correlation_results.csv")
+    timeframe = "btw.2020-2024"
+    input_path = Path("data/sp500_additions_2020_2024_clean.csv")
+    output_path = Path(f"results/window_correlation_results{timeframe}.csv")
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     df = pd.read_csv(input_path)
@@ -102,7 +102,7 @@ def main():
     successful_results = df_results.dropna(subset=["delta_rho"])
 
     if not successful_results.empty:
-        plot_delta_rho_histogram(successful_results, "delta_rho_histogram_all_windows")
+        plot_delta_rho_histogram(successful_results, f"delta_rho_histogram_all_windows_{timeframe}")
 
         for w in window_list:
 
