@@ -273,7 +273,7 @@ def compare_empirical_to_simulated(emp_pre, emp_post, sim_pre, sim_post):
 
     print(f"{'─'*70}")
 
-def plot_delta_rho_histogram(df_results, output_name: str = "delta_rho_histogram"):
+def plot_delta_rho_histogram(df_results, output_name: str ):
     output_path = make_plot_path(output_name)
 
     plt.figure(figsize=(8, 5))

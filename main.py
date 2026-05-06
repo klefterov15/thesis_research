@@ -18,13 +18,18 @@ def main():
 
     results = []
 
-    for row in df.itertuples(index=False):
-        ticker = row.ticker
-        inclusion_date = row.inclusion_date
+    for w in window_list:
 
-        for w in window_list:
+        print (f"Current window size: {w}")
+
+
+        for row in df.itertuples(index=False):
+
+            ticker = row.ticker
+            inclusion_date = row.inclusion_date
             print(f"Running {ticker} | {inclusion_date} | {w}d")
 
+            # set up the configuration for running the event
             config = EventStudyConfig(
                 stock_ticker=ticker,
                 etf_ticker="SPY",
@@ -75,9 +80,14 @@ def main():
                     "window_days": w,
                     "error": str(e),
                 })
+        # df_results_per_window = pd.DataFrame(results)
+        # if "delta_rho" in df_results_per_window:
+        #     df_results_per_window = df_results_per_window.sort_
+
 
     df_results = pd.DataFrame(results)
 
+    # Structure the results based on ticker and windows days
     if "delta_rho" in df_results.columns:
         df_results = df_results.sort_values(
             by=["ticker", "window_days"],
@@ -88,11 +98,20 @@ def main():
 
     df_results.to_csv(output_path, index=False)
     print(f"\nSaved results to: {output_path}")
-
+    # Remove empty cells from the delta_rho:
     successful_results = df_results.dropna(subset=["delta_rho"])
 
     if not successful_results.empty:
-        plot_delta_rho_histogram(successful_results)
+        plot_delta_rho_histogram(successful_results, "delta_rho_histogram_all_windows")
+
+        for w in window_list:
+
+            df_window = successful_results[successful_results["window_days"] == w]
+
+            if not df_window.empty:
+                plot_delta_rho_histogram(df_window, f"delta_rho_histogram_{w}_days")
+            else:
+                print(f"No results found for delta_rho in the {w} days window!")
     else:
         print("No successful delta_rho values found; histogram skipped.")
 
