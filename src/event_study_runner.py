@@ -13,14 +13,15 @@ class EventStudyRunner:
     def __init__(self, config: EventStudyConfig):
         self.config = config
 
-    def run(self) -> EventStudyResult:
+    def run(self, raw=None, t_star=None) -> EventStudyResult:
         # 1. Data
-        raw, t_star = download_data(
-            self.config.stock_ticker,
-            self.config.etf_ticker,
-            self.config.inclusion_date,
-            self.config.windows_days
-        )
+        if raw is None or t_star is None:
+            raw, t_star = download_data(
+                self.config.stock_ticker,
+                self.config.etf_ticker,
+                self.config.inclusion_date,
+                self.config.windows_days
+            )
 
         pre, post = split_log_returns(
             raw,

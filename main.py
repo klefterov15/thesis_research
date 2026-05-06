@@ -4,35 +4,62 @@ import pandas as pd
 
 from src.event_study_runner import EventStudyRunner
 from src.dataclasses.event_study_config_class import EventStudyConfig
+from src.utils.fetch_data import download_data
 from src.utils.computation_utils import plot_delta_rho_histogram
 
 
 def main():
     window_list = [63, 126, 252, 504]
-    timeframe = "btw.2020-2024"
-    input_path = Path("data/sp500_additions_2020_2024_clean.csv")
-    output_path = Path(f"results/window_correlation_results{timeframe}.csv")
+    max_window = max(window_list)
+
+    etf_ticker = "SPY"
+    timeframe = "btw_2000_2010"
+    plot_prefix = "2000_2010_new"
+
+    input_path = Path("data/sp500_additions_2000_2010_clean.csv")
+    output_path = Path(f"results/window_correlation_results_{timeframe}_1.csv")
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     df = pd.read_csv(input_path)
 
     results = []
 
-    for w in window_list:
+    for row in df.itertuples(index=False):
+        ticker = row.ticker
+        inclusion_date = row.inclusion_date
 
-        print (f"Current window size: {w}")
+        print(
+            f"\nDownloading once for {ticker} | "
+            f"{inclusion_date} | max window={max_window}d"
+        )
 
+        try:
+            raw, t_star = download_data(
+                ticker,
+                etf_ticker,
+                inclusion_date,
+                max_window
+            )
 
-        for row in df.itertuples(index=False):
+        except Exception as e:
+            print(f"FAILED DOWNLOAD: {ticker} | {inclusion_date} | {e}")
 
-            ticker = row.ticker
-            inclusion_date = row.inclusion_date
+            for w in window_list:
+                results.append({
+                    "ticker": ticker,
+                    "inclusion_date": inclusion_date,
+                    "window_days": w,
+                    "error": f"download failed: {e}",
+                })
+
+            continue
+
+        for w in window_list:
             print(f"Running {ticker} | {inclusion_date} | {w}d")
 
-            # set up the configuration for running the event
             config = EventStudyConfig(
                 stock_ticker=ticker,
-                etf_ticker="SPY",
+                etf_ticker=etf_ticker,
                 inclusion_date=inclusion_date,
                 windows_days=w,
                 roll_window=60,
@@ -44,7 +71,7 @@ def main():
 
             try:
                 runner = EventStudyRunner(config)
-                result = runner.run()
+                result = runner.run(raw=raw, t_star=t_star)
 
                 results.append({
                     "ticker": ticker,
@@ -72,7 +99,7 @@ def main():
                 })
 
             except Exception as e:
-                print(f"FAILED: {ticker} | {inclusion_date} | {w}d | {e}")
+                print(f"FAILED RUN: {ticker} | {inclusion_date} | {w}d | {e}")
 
                 results.append({
                     "ticker": ticker,
@@ -80,14 +107,9 @@ def main():
                     "window_days": w,
                     "error": str(e),
                 })
-        # df_results_per_window = pd.DataFrame(results)
-        # if "delta_rho" in df_results_per_window:
-        #     df_results_per_window = df_results_per_window.sort_
-
 
     df_results = pd.DataFrame(results)
 
-    # Structure the results based on ticker and windows days
     if "delta_rho" in df_results.columns:
         df_results = df_results.sort_values(
             by=["ticker", "window_days"],
@@ -98,22 +120,36 @@ def main():
 
     df_results.to_csv(output_path, index=False)
     print(f"\nSaved results to: {output_path}")
-    # Remove empty cells from the delta_rho:
+
+    if "delta_rho" not in df_results.columns:
+        print("No delta_rho column found; histogram skipped.")
+        return
+
     successful_results = df_results.dropna(subset=["delta_rho"])
 
-    if not successful_results.empty:
-        plot_delta_rho_histogram(successful_results, f"delta_rho_histogram_all_windows_{timeframe}")
-
-        for w in window_list:
-
-            df_window = successful_results[successful_results["window_days"] == w]
-
-            if not df_window.empty:
-                plot_delta_rho_histogram(df_window, f"delta_rho_histogram_{w}_days")
-            else:
-                print(f"No results found for delta_rho in the {w} days window!")
-    else:
+    if successful_results.empty:
         print("No successful delta_rho values found; histogram skipped.")
+        return
+
+    # Overall histogram across all windows
+    plot_delta_rho_histogram(
+        successful_results,
+        output_name=f"{plot_prefix}_delta_rho_histogram_all_windows"
+    )
+
+    # One histogram per window
+    for w in window_list:
+        df_window = successful_results[
+            successful_results["window_days"] == w
+        ]
+
+        if not df_window.empty:
+            plot_delta_rho_histogram(
+                df_window,
+                output_name=f"{plot_prefix}_delta_rho_histogram_{w}d_"
+            )
+        else:
+            print(f"No successful delta_rho values for {w}d window; histogram skipped.")
 
 
 if __name__ == "__main__":
