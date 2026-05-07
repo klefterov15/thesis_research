@@ -13,10 +13,10 @@ def main():
     max_window = max(window_list)
 
     etf_ticker = "SPY"
-    timeframe = "btw_2000_2010"
-    plot_prefix = "2000_2010_new"
+    timeframe = "btw_2020-2024"
+    plot_prefix = "2020_2024_new"
 
-    input_path = Path("data/sp500_additions_2000_2010_clean.csv")
+    input_path = Path("data/sp500_additions_2020_2024_clean.csv")
     output_path = Path(f"results/window_correlation_results_{timeframe}_1.csv")
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
