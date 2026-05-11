@@ -1,0 +1,225 @@
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+
+def simulate_gbm_from_returns(
+    log_returns: np.ndarray,
+    s0: float = 100.0,
+) -> np.ndarray:
+    """
+    Converts simulated log returns into a GBM price path.
+
+    Returns:
+        prices: np.ndarray of shape (n_steps + 1,)
+    """
+    log_prices = np.cumsum(log_returns)
+    return s0 * np.exp(np.concatenate([[0.0], log_prices]))
+
+
+def generate_correlated_stock_returns(
+    etf_shocks: np.ndarray,
+    rho: float,
+    mu: float,
+    sigma: float,
+    dt: float,
+) -> np.ndarray:
+    """
+    Generate one stock return series correlated with ETF shocks by rho.
+
+    Formula:
+        Z_stock = rho * Z_etf + sqrt(1-rho^2) * Z_independent
+
+    This is equivalent to generating a two-variable correlated normal system.
+    """
+    rho = float(np.clip(rho, -0.9999, 0.9999))
+
+    independent_shocks = np.random.standard_normal(len(etf_shocks))
+
+    stock_shocks = (
+        rho * etf_shocks
+        + np.sqrt(1.0 - rho**2) * independent_shocks
+    )
+
+    stock_returns = (
+        (mu - 0.5 * sigma**2) * dt
+        + sigma * np.sqrt(dt) * stock_shocks
+    )
+
+    return stock_returns
+
+
+def run_synthetic_correlation_experiment(
+    n_stocks: int = 100,
+    n_days: int = 504,
+    event_day: int | None = None,
+    mu: float = 0.08,
+    sigma: float = 0.20,
+    rho_pre: float = 0.0,
+    rho_post: float = 0.4,
+    dt: float = 1 / 252,
+    seed: int = 42,
+) -> pd.DataFrame:
+    """
+    Synthetic GBM experiment.
+
+    One ETF/index path is simulated.
+    Then n_stocks synthetic stocks are simulated.
+
+    Before the artificial event:
+        stock-ETF correlation = rho_pre
+
+    After the artificial event:
+        stock-ETF correlation = rho_post
+
+    Returns:
+        DataFrame with rho_pre_realized, rho_post_realized, delta_rho.
+    """
+    np.random.seed(seed)
+
+    if event_day is None:
+        event_day = n_days // 2
+
+    if not 0 < event_day < n_days:
+        raise ValueError("event_day must be between 0 and n_days.")
+
+    # 1. Simulate ETF shocks and ETF returns
+    etf_shocks = np.random.standard_normal(n_days)
+
+    etf_returns = (
+        (mu - 0.5 * sigma**2) * dt
+        + sigma * np.sqrt(dt) * etf_shocks
+    )
+
+    # Optional ETF price path, useful for plotting/debugging later
+    etf_prices = simulate_gbm_from_returns(etf_returns, s0=100.0)
+
+    results = []
+
+    # 2. Simulate synthetic stocks
+    for stock_id in range(n_stocks):
+        stock_returns_pre = generate_correlated_stock_returns(
+            etf_shocks=etf_shocks[:event_day],
+            rho=rho_pre,
+            mu=mu,
+            sigma=sigma,
+            dt=dt,
+        )
+
+        stock_returns_post = generate_correlated_stock_returns(
+            etf_shocks=etf_shocks[event_day:],
+            rho=rho_post,
+            mu=mu,
+            sigma=sigma,
+            dt=dt,
+        )
+
+        stock_returns = np.concatenate([
+            stock_returns_pre,
+            stock_returns_post
+        ])
+
+        stock_prices = simulate_gbm_from_returns(stock_returns, s0=100.0)
+
+        realized_rho_pre = np.corrcoef(
+            stock_returns[:event_day],
+            etf_returns[:event_day]
+        )[0, 1]
+
+        realized_rho_post = np.corrcoef(
+            stock_returns[event_day:],
+            etf_returns[event_day:]
+        )[0, 1]
+
+        results.append({
+            "stock_id": stock_id,
+            "rho_pre_target": rho_pre,
+            "rho_post_target": rho_post,
+            "rho_pre_realized": realized_rho_pre,
+            "rho_post_realized": realized_rho_post,
+            "delta_rho": realized_rho_post - realized_rho_pre,
+        })
+
+    return pd.DataFrame(results)
+
+
+def plot_synthetic_delta_rho_histogram(
+    df_results: pd.DataFrame,
+    rho_pre: float,
+    rho_post: float,
+    output_name: str,
+    output_dir: str = "diagrams/synthetic_gbm",
+):
+    """
+    Plot histogram of synthetic delta rho values.
+    """
+    output_path = Path(output_dir) / f"{output_name}.png"
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    vals = df_results["delta_rho"].dropna()
+
+    plt.figure(figsize=(8, 5))
+
+    plt.hist(vals, bins=20, alpha=0.75)
+    plt.axvline(0, linestyle="--", linewidth=1.5, label="No change")
+    plt.axvline(vals.mean(), linestyle="-", linewidth=2, label="Mean Δρ")
+    plt.axvline(
+        rho_post - rho_pre,
+        linestyle=":",
+        linewidth=2,
+        label=f"Target Δρ = {rho_post - rho_pre:.2f}"
+    )
+
+    plt.title(
+        f"Synthetic GBM Δρ distribution\n"
+        f"ρ_pre={rho_pre:.2f}, ρ_post={rho_post:.2f}"
+    )
+    plt.xlabel("Δρ = realized ρ_post - realized ρ_pre")
+    plt.ylabel("Frequency")
+    plt.legend()
+
+    plt.tight_layout()
+    plt.savefig(output_path, dpi=150, bbox_inches="tight")
+    plt.show()
+
+
+def plot_synthetic_pre_post_rho_histograms(
+    df_results: pd.DataFrame,
+    rho_pre: float,
+    rho_post: float,
+    output_name: str,
+    output_dir: str = "diagrams/synthetic_gbm",
+):
+    """
+    Plot pre/post realized correlation histograms.
+    """
+    output_path = Path(output_dir) / f"{output_name}.png"
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    pre_vals = df_results["rho_pre_realized"].dropna()
+    post_vals = df_results["rho_post_realized"].dropna()
+
+    combined = np.concatenate([pre_vals.values, post_vals.values])
+    bins = np.histogram_bin_edges(combined, bins=20)
+
+    plt.figure(figsize=(8, 5))
+
+    plt.hist(pre_vals, bins=bins, alpha=0.60, label="Realized pre correlation")
+    plt.hist(post_vals, bins=bins, alpha=0.60, label="Realized post correlation")
+
+    plt.axvline(rho_pre, linestyle="--", linewidth=1.5, label=f"Target pre ρ={rho_pre:.2f}")
+    plt.axvline(rho_post, linestyle=":", linewidth=2, label=f"Target post ρ={rho_post:.2f}")
+
+    plt.title(
+        f"Synthetic GBM realized correlations\n"
+        f"ρ_pre={rho_pre:.2f}, ρ_post={rho_post:.2f}"
+    )
+    plt.xlabel("Realized stock-ETF correlation")
+    plt.ylabel("Frequency")
+    plt.legend()
+
+    plt.tight_layout()
+    plt.savefig(output_path, dpi=150, bbox_inches="tight")
+    plt.show()

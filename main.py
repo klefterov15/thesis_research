@@ -10,6 +10,7 @@ from src.utils.refine_utils import extract_extreme_rho
 
 
 def main():
+
     window_list = [63, 126, 252, 504]
     max_window = max(window_list)
 
