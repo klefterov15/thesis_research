@@ -6,6 +6,7 @@ from src.event_study_runner import EventStudyRunner
 from src.dataclasses.event_study_config_class import EventStudyConfig
 from src.utils.fetch_data import download_data
 from src.utils.computation_utils import plot_delta_rho_histogram
+from src.utils.refine_utils import extract_extreme_rho
 
 
 def main():
@@ -150,7 +151,7 @@ def main():
             )
         else:
             print(f"No successful delta_rho values for {w}d window; histogram skipped.")
-
+        extract_extreme_rho(filename=str(output_path))
 
 if __name__ == "__main__":
     main()

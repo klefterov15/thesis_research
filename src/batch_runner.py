@@ -1,10 +1,10 @@
 import gc
 from pathlib import Path
-
 import pandas as pd
 
-from src.event_study_runner import EventStudyRunner
 from src.dataclasses.event_study_config_class import EventStudyConfig
+from src.event_study_runner import EventStudyRunner
+# from src.utils.refine_utils import extract_extreme_rho
 
 
 def run_batch_experiment(
@@ -90,5 +90,5 @@ def run_batch_experiment(
 
     print(f"\nSaved results to: {output_file}")
     print(results_df)
-
+    # extract_extreme_rho(filename=output_path)
     return results_df
