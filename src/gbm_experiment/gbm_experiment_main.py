@@ -6,6 +6,7 @@ from src.gbm_experiment.synthetic_gbm_experiment import (
     run_synthetic_correlation_experiment,
     plot_synthetic_delta_rho_histogram,
     plot_synthetic_pre_post_rho_histograms,
+    plot_synthetic_delta_beta_histogram,
 )
 
 
@@ -62,6 +63,11 @@ def main():
             rho_pre=rho_pre,
             rho_post=rho_post,
             output_name=f"synthetic_pre_post_rho_rho_post_{rho_label}",
+        )
+
+        plot_synthetic_delta_beta_histogram(
+            df_results=df_results,
+            output_name=f"synthetic_delta_beta_rho_post_{rho_label}",
         )
 
         print(df_results[[
