@@ -16,6 +16,7 @@ def simulate_gbm_from_returns(
         prices: np.ndarray of shape (n_steps + 1,)
     """
     log_prices = np.cumsum(log_returns)
+    # Convert cumulative log returns into prices :
     return s0 * np.exp(np.concatenate([[0.0], log_prices]))
 
 
@@ -38,11 +39,13 @@ def generate_correlated_stock_returns(
 
     independent_shocks = np.random.standard_normal(len(etf_shocks))
 
+    # create a new random shock whose corr. with etf is aprx. equal to rho:
     stock_shocks = (
         rho * etf_shocks
         + np.sqrt(1.0 - rho**2) * independent_shocks
     )
 
+    # Conver the shocks into GBM log returns
     stock_returns = (
         (mu - 0.5 * sigma**2) * dt
         + sigma * np.sqrt(dt) * stock_shocks
@@ -85,20 +88,21 @@ def run_synthetic_correlation_experiment(
     if not 0 < event_day < n_days:
         raise ValueError("event_day must be between 0 and n_days.")
 
-    # 1. Simulate ETF shocks and ETF returns
+    #  Simulate ETF shocks and ETF returns:
     etf_shocks = np.random.standard_normal(n_days)
 
+    # Convert the shocks into ETF returns using GBM:
     etf_returns = (
         (mu - 0.5 * sigma**2) * dt
         + sigma * np.sqrt(dt) * etf_shocks
     )
 
     # Optional ETF price path, useful for plotting/debugging later
-    etf_prices = simulate_gbm_from_returns(etf_returns, s0=100.0)
+    # etf_prices = simulate_gbm_from_returns(etf_returns, s0=100.0)
 
     results = []
 
-    # 2. Simulate synthetic stocks
+    #  Simulate synthetic stocks
     for stock_id in range(n_stocks):
         stock_returns_pre = generate_correlated_stock_returns(
             etf_shocks=etf_shocks[:event_day],
@@ -121,7 +125,8 @@ def run_synthetic_correlation_experiment(
             stock_returns_post
         ])
 
-        stock_prices = simulate_gbm_from_returns(stock_returns, s0=100.0)
+        # might be useful for showing the random stock paths.
+        # stock_prices = simulate_gbm_from_returns(stock_returns, s0=100.0)
 
         realized_rho_pre = np.corrcoef(
             stock_returns[:event_day],
@@ -159,17 +164,42 @@ def plot_synthetic_delta_rho_histogram(
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     vals = df_results["delta_rho"].dropna()
+    delta_rho_mean = vals.mean()
+    delta_rho_std = vals.std()
+    delta_rho_var = vals.var(ddof=1)
 
     plt.figure(figsize=(8, 5))
 
     plt.hist(vals, bins=20, alpha=0.75)
     plt.axvline(0, linestyle="--", linewidth=1.5, label="No change")
-    plt.axvline(vals.mean(), linestyle="-", linewidth=2, label="Mean Δρ")
+    plt.axvline(delta_rho_mean, linestyle="-", linewidth=2, label="Mean Δρ")
     plt.axvline(
         rho_post - rho_pre,
         linestyle=":",
         linewidth=2,
         label=f"Target Δρ = {rho_post - rho_pre:.2f}"
+    )
+    plt.axvspan(
+        delta_rho_mean - delta_rho_std,
+        delta_rho_mean + delta_rho_std,
+        alpha=0.2,
+        label = "Mean ± 1 std"
+    )
+
+    stats_text = (
+        f"Mean Δρ = {delta_rho_mean:.4f}\n"
+        f"Var Δρ = {delta_rho_var:.4f}\n"
+        f"Std Δρ = {delta_rho_std:.4f}\n"
+    )
+
+    plt.text(
+        0.05,
+        0.95,
+        stats_text,
+        transform=plt.gca().transAxes,
+        fontsize=10,
+        verticalalignment="top",
+        bbox=dict(boxstyle="round", alpha=0.2)
     )
 
     plt.title(

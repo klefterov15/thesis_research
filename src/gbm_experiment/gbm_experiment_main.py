@@ -15,7 +15,7 @@ def main():
     event_day = n_days // 2
 
     mu = 0.08
-    sigma = 0.20
+    sigma = 0.5
     rho_pre = 0.0
 
     rho_post_values = [0.0, 0.2, 0.4, 0.6, 0.8]
