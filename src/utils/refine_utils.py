@@ -2,6 +2,13 @@ import pandas as pd
 from pathlib import Path
 
 def extract_extreme_rho(filename: str):
+    """
+    Obtain extreme delta_rho values from the results.csv
+    and store them in a separate extreme_rho.csv file.
+    :param filename: string
+    :return: none
+    """
+
     print('Extracting extreme rho ...')
     try:
         output_file = pd.read_csv(filename)
