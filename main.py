@@ -6,7 +6,8 @@ from src.event_study_runner import EventStudyRunner
 from src.dataclasses.event_study_config_class import EventStudyConfig
 from src.utils.fetch_data import download_data
 from src.utils.computation_utils import plot_delta_rho_histogram
-from src.utils.refine_utils import extract_extreme_rho
+from src.utils.refine_utils import avg_delta_per_year, avg_delta_per_year, plot_delta_rho_per_year, \
+    plot_delta_rho_per_year, avg_delta_beta_per_year, plot_delta_beta_per_year
 
 
 def main():
@@ -152,7 +153,14 @@ def main():
             )
         else:
             print(f"No successful delta_rho values for {w}d window; histogram skipped.")
-        extract_extreme_rho(filename=str(output_path))
+
+    # extract_extreme_rho(filename=str(output_path))
+
+    df_rho = avg_delta_per_year(filename=str(output_path))
+    df_beta = avg_delta_beta_per_year(filename=str(output_path))
+    plot_delta_rho_per_year(df_rho)
+    plot_delta_beta_per_year(df_beta)
+
 
 if __name__ == "__main__":
     main()
