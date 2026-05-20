@@ -2,11 +2,18 @@ import pandas as pd
 
 from src.dataclasses.event_study_config_class import EventStudyConfig
 from src.dataclasses.event_study_result_class import EventStudyResult
-
-import src.utils.computation_utils as utils
+from src.analysis.stat_test import chow_test
+from src.simulation.gbm_simulation import run_simulation
+from src.analysis.metrics import (
+compute_empirical_metrics,
+realised_corr,
+compute_simulated_phase_metrics,
+compare_empirical_to_simulated,
+)
+from src.plotting.histogram_plotter import plot_metric_histograms
 from src.utils.fetch_data import download_data
 from src.utils.split_log_ret import split_log_returns
-
+from src.plotting.event_study_plotter import plot_results
 
 class EventStudyRunner:
     """
@@ -95,7 +102,7 @@ class EventStudyRunner:
         :param post: pd.DataFrame
         :return: dict
         """
-        emp_metrics_pre, emp_metrics_post, emp_metrics_delta = utils.compute_empirical_metrics(
+        emp_metrics_pre, emp_metrics_post, emp_metrics_delta = compute_empirical_metrics(
             pre,
             post
         )
@@ -123,7 +130,7 @@ class EventStudyRunner:
     def _chow_test (self, pre, post):
         """Run chow test for current stocks and etf"""
 
-        f_stat, p_val = utils.chow_test(
+        f_stat, p_val = chow_test(
             pre["ETF"].values,
             pre["Stock"].values,
             post["ETF"].values,
@@ -165,7 +172,7 @@ class EventStudyRunner:
 
         if self.config.run_simulation:
             # Run_simulation has extremely large size of arguments ; Convert to a class !
-            paths_etf, paths_stock, n_pre = utils.run_simulation(
+            paths_etf, paths_stock, n_pre = run_simulation(
                 pre,
                 post,
                 raw,
@@ -184,13 +191,13 @@ class EventStudyRunner:
                 self.config.dt
             )
 
-            realised_corr_pre, realised_corr_post = utils.realised_corr(
+            realised_corr_pre, realised_corr_post = realised_corr(
                 paths_stock,
                 paths_etf,
                 n_pre
             )
 
-            sim_metrics_pre, sim_metrics_post = utils.compute_simulated_phase_metrics(
+            sim_metrics_pre, sim_metrics_post = compute_simulated_phase_metrics(
                 paths_stock,
                 paths_etf,
                 n_pre
@@ -220,14 +227,14 @@ class EventStudyRunner:
         :return:
         """
         if self.config.run_simulation and self.config.make_plots:
-            utils.compare_empirical_to_simulated(
+            compare_empirical_to_simulated(
                 empirical_result["emp_metrics_pre"],
                 empirical_result["emp_metrics_post"],
                 simulation["sim_metrics_pre"],
                 simulation["sim_metrics_post"]
             )
             # Many arguments used for plotting; create an object that holds this information:
-            utils.plot_metric_histograms(
+            plot_metric_histograms(
                 simulation["sim_metrics_pre"],
                 simulation["sim_metrics_post"],
                 empirical_result["emp_metrics_pre"],
@@ -237,7 +244,7 @@ class EventStudyRunner:
                 self.config.windows_days
             )
 
-            utils.plot_results(
+            plot_results(
                 raw, pre, post, roll_corr, simulation["paths_stock"], simulation["paths_etf"],
                 t_star, empirical_result["rho_pre"], empirical_result["rho_post"],
                 empirical_result["beta_pre"], empirical_result["beta_post"],

@@ -5,7 +5,7 @@ import pandas as pd
 from src.event_study_runner import EventStudyRunner
 from src.dataclasses.event_study_config_class import EventStudyConfig
 from src.utils.fetch_data import download_data
-from src.utils.computation_utils import plot_delta_rho_histogram
+from src.plotting.histogram_plotter import plot_delta_rho_histogram
 from src.utils.refine_utils import avg_delta_per_year, avg_delta_per_year, plot_delta_rho_per_year, \
     plot_delta_rho_per_year, avg_delta_beta_per_year, plot_delta_beta_per_year
 
