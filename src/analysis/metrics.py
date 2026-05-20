@@ -91,7 +91,7 @@ def compare_empirical_to_simulated(emp_pre, emp_post, sim_pre, sim_post):
 def compute_simulated_phase_metrics(paths_stock, paths_etf, n_pre_steps):
     """
     For each simulated path, compute the same metrics as in the main table,
-    separately for the pre and post phase.
+    separately for the pre- and post- phase.
 
     Returns:
         metrics_pre, metrics_post : dict[str, np.ndarray]
