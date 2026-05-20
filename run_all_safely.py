@@ -4,8 +4,9 @@ from pathlib import Path
 
 import pandas as pd
 
-
+# KEEP
 def main():
+   # hardcoded; should be changed----------------------
     input_path = Path("data/included_companies_new.csv")
     log_path = Path("results/run_log.csv")
 
@@ -13,7 +14,7 @@ def main():
     windows_days = 504
     roll_window = 60
     simulations = 1000
-
+    # ------------------------------------------------
     log_path.parent.mkdir(parents=True, exist_ok=True)
 
     if not input_path.exists():
@@ -39,7 +40,7 @@ def main():
 
         command = [
             sys.executable,
-            "main_analysis.py",
+            "main_analysis.py", # hardcoded should be changed
             "--ticker",
             ticker,
             "--date",
@@ -61,7 +62,9 @@ def main():
         )
 
         print(completed.stdout)
-
+        # The logic should be changed - add verbose success result
+        # to track succesful result and not redo the entry points
+        # when the runner crashes
         if completed.returncode != 0:
             print(f"FAILED: {ticker} | {inclusion_date}")
             print(completed.stderr)
@@ -75,6 +78,7 @@ def main():
             })
 
         else:
+            # this part specifically should be rafctored.
             logs.append({
                 "ticker": ticker,
                 "inclusion_date": inclusion_date,

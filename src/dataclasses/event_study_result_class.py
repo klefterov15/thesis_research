@@ -43,3 +43,6 @@ class EventStudyResult:
 
     realised_corr_pre: Optional[float] = None
     realised_corr_post: Optional[float] = None
+
+    # add a method to_dict_summary:
+    # it should generate a dictionary from the event study result params.

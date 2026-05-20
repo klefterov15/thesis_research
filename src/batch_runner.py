@@ -6,7 +6,9 @@ from src.dataclasses.event_study_config_class import EventStudyConfig
 from src.event_study_runner import EventStudyRunner
 # from src.utils.refine_utils import extract_extreme_rho
 
-
+# REMOVE AND MERGE WITH MAIN()
+# Duplicates the behaviour of main() from main.py
+# In the form that it is now this should be removed
 def run_batch_experiment(
     csv_path: str,
     output_path: str = "results/window_correlation_results.csv",
@@ -23,6 +25,7 @@ def run_batch_experiment(
 
     for row in events_df.itertuples(index=False):
         ticker = row.ticker
+        # inconsistent name row.incl_date should be fixed
         inclusion_date = row.incl_date
 
         for window in window_list:

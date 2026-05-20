@@ -4,7 +4,10 @@ import gc
 from src.event_study_runner import EventStudyRunner
 from src.dataclasses.event_study_config_class import EventStudyConfig
 
-
+# KEEP
+# Didn't review, but all hardcoded logic should be removed.
+# Review Later !
+# Should be placed in an appropriate class and should be refactored.
 def run_analysis(
     stock_ticker: str,
     inclusion_date: str,
@@ -28,10 +31,11 @@ def run_analysis(
         make_plots=make_plots,
         store_paths=store_paths,
     )
-
+    # Runs the configuaration this is fine
     runner = EventStudyRunner(config)
     result = runner.run()
 
+    # This is too much for
     print("\nFull simulation completed.")
     print(f"Ticker: {config.stock_ticker}")
     print(f"ETF: {config.etf_ticker}")
@@ -64,7 +68,7 @@ def run_analysis(
         "realised_corr_pre": result.realised_corr_pre,
         "realised_corr_post": result.realised_corr_post,
     }
-
+    # Not a good practice better to be implemented as a helper in another class or as util
     del runner
     del result
     gc.collect()
@@ -73,6 +77,10 @@ def run_analysis(
 
 
 def main():
+    """
+    Entrypoint for deep analysis of a single stock.
+    :return: None
+    """
     parser = argparse.ArgumentParser(
         description="Run ETF event study analysis for one stock."
     )
@@ -135,7 +143,7 @@ def main():
     )
 
     args = parser.parse_args()
-
+# calls run analysis
     run_analysis(
         stock_ticker=args.ticker,
         inclusion_date=args.date,

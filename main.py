@@ -9,7 +9,9 @@ from src.utils.computation_utils import plot_delta_rho_histogram
 from src.utils.refine_utils import avg_delta_per_year, avg_delta_per_year, plot_delta_rho_per_year, \
     plot_delta_rho_per_year, avg_delta_beta_per_year, plot_delta_beta_per_year
 
-
+# keep this file as entry point but remove implementation logic inside the file
+# This should be a simple runner endpoint and main should not create any additional logic
+# but just connect and execute.
 def main():
 
     window_list = [63, 126, 252, 504]
