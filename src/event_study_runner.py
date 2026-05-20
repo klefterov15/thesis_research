@@ -86,7 +86,6 @@ class EventStudyRunner:
             t_star,
             self.config.windows_days
         )
-
         return pre, post
 
     def _compute_empirical_metrics(self, pre, post) :
@@ -100,9 +99,7 @@ class EventStudyRunner:
             pre,
             post
         )
-
         # Should change hardcoded labels because it creates a possibility of failure.
-
         return {
             "emp_metrics_pre": emp_metrics_pre,
             "emp_metrics_post":emp_metrics_post,
@@ -125,13 +122,13 @@ class EventStudyRunner:
 
     def _chow_test (self, pre, post):
         """Run chow test for current stocks and etf"""
+
         f_stat, p_val = utils.chow_test(
             pre["ETF"].values,
             pre["Stock"].values,
             post["ETF"].values,
             post["Stock"].values
         )
-
         return f_stat, p_val
 
     def _get_rol_corr(self, pre, post):
