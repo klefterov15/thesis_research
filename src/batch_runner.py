@@ -4,6 +4,7 @@ from pathlib import Path
 import pandas as pd
 
 from src.dataclasses.event_study_config_class import EventStudyConfig
+from src.enums.event_type import EventType
 from src.event_study_runner import EventStudyRunner
 
 from src.utils.fetch_data import download_data
@@ -18,6 +19,7 @@ def run_batch_experiment(
     window_list: list[int] | None = None,
     roll_window: int = 60,
     simulations: int = 0,
+    event_type: EventType = EventType.INCLUSION,
 ):
     """
     Main batch runner function.
@@ -70,7 +72,7 @@ def run_batch_experiment(
                     raw, t_star
                 )
                 results.append(
-                    result.to_summary_dict(ticker, inclusion_date, window)
+                    result.to_summary_dict(event_type,ticker, inclusion_date, window)
                 )
             except Exception as e:
                 print(f"FAILED: {ticker} | {inclusion_date} | {window}d | {e}")
@@ -142,14 +144,14 @@ def download_event_data( inclusion_date, max_window : int, ticker:str, etf_ticke
 
     return raw, t_star
 
-def run_single_window(ticker, inclusion_date, window, etf_ticker, roll_window, simulations, raw, t_star) :
+def run_single_window(ticker, date, window, etf_ticker, roll_window, simulations, raw, t_star) :
     """Do a single window empirical computation for a given ticker and inclusion date."""
-    print(f"Running {ticker} | {inclusion_date} | {window}d")
+    print(f"Running {ticker} | {date} | {window}d")
 
     config = EventStudyConfig(
         stock_ticker=ticker,
         etf_ticker=etf_ticker,
-        inclusion_date=inclusion_date,
+        inclusion_date=date,
         windows_days=window,
         roll_window=roll_window,
         simulations=simulations,
@@ -174,7 +176,7 @@ def build_failure_row(ticker, inclusion_date, window, status, error):
 
 def save_results(results, output_filepath):
     """Save the results in a csv file."""
-    output_file : Path
+    output_file  = output_filepath
     if output_filepath is str:
         output_file = Path(output_filepath)
 

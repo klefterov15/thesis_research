@@ -18,7 +18,6 @@ def main():
     output_filepath = str(f"results/window_correlation_results_{timeframe}_1.csv")
     # =============================================================================
 
-
     df_results = run_batch_experiment(
         input_filepath, output_filepath, etf_ticker, window_list
     )

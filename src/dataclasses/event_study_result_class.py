@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from typing import Dict, Optional
-
+from src.enums.event_type import EventType
 import numpy as np
 import pandas as pd
 
@@ -47,7 +47,7 @@ class EventStudyResult:
     # add a method to_dict_summary:
     # it should generate a dictionary from the event study result params.
 
-    def to_summary_dict(self, ticker: str, inclusion_date: str, window_days: int) -> dict :
+    def to_summary_dict(self, event_type: EventType,ticker: str, date: str, window_days: int) -> dict :
         """
             Generate a dictionary to obtain the results from the results dataclass along with a success status
             :param ticker: str
@@ -57,7 +57,8 @@ class EventStudyResult:
         """
         return {
             "ticker": ticker,
-            "inclusion_date": inclusion_date,
+            "event_type": event_type.value,
+            "date": date,
             "window_days": window_days,
             "status": "success",
             "error": "",
