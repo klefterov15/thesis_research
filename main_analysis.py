@@ -3,11 +3,18 @@ import gc
 
 from src.event_study_runner import EventStudyRunner
 from src.dataclasses.event_study_config_class import EventStudyConfig
+from src.dataclasses.event_study_result_class import EventStudyResult
 
 # KEEP
 # Didn't review, but all hardcoded logic should be removed.
 # Review Later !
 # Should be placed in an appropriate class and should be refactored.
+
+def cleanup(runner : EventStudyRunner, result: EventStudyResult) -> None:
+    del runner
+    del result
+    gc.collect()
+
 def run_analysis(
     stock_ticker: str,
     inclusion_date: str,
@@ -69,10 +76,7 @@ def run_analysis(
         "realised_corr_post": result.realised_corr_post,
     }
     # Not a good practice better to be implemented as a helper in another class or as util
-    del runner
-    del result
-    gc.collect()
-
+    cleanup(runner, result)
     return summary
 
 

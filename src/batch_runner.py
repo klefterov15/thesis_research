@@ -12,8 +12,8 @@ from src.utils.fetch_data import download_data
 # REMOVE AND MERGE WITH MAIN()
 # In the form that it is now this should be removed
 def run_batch_experiment(
-    csv_path: str,
-    output_path: str = "results/window_correlation_results.csv",
+    csv_path: str | Path,
+    output_path: str | Path = "results/window_correlation_results.csv",
     etf_ticker: str = "SPY",
     window_list: list[int] | None = None,
     roll_window: int = 60,
@@ -70,7 +70,7 @@ def run_batch_experiment(
                     raw, t_star
                 )
                 results.append(
-                    build_success_row(ticker, inclusion_date, window, result)
+                    result.to_summary_dict(ticker, inclusion_date, window)
                 )
             except Exception as e:
                 print(f"FAILED: {ticker} | {inclusion_date} | {window}d | {e}")
@@ -162,42 +162,6 @@ def run_single_window(ticker, inclusion_date, window, etf_ticker, roll_window, s
 
     return result
 
-def build_success_row(ticker, inclusion_date, window, result):
-    """
-    Generate a dictionary to obtain the results from the results dataclass along with a success status
-    :param ticker: str
-    :param inclusion_date: str
-    :param window: int
-    :param result: EventStudyResult instance
-    :return: dict
-    """
-    return {
-        "ticker": ticker,
-        "inclusion_date": inclusion_date,
-        "window_days": window,
-        "status": "success",
-        "error": "",
-
-        "rho_pre": result.rho_pre,
-        "rho_post": result.rho_post,
-        "delta_rho": result.empirical_metrics_delta.get("delta_rho"),
-
-        "beta_pre": result.beta_pre,
-        "beta_post": result.beta_post,
-        "delta_beta": result.empirical_metrics_delta.get("delta_beta"),
-
-        "r2_pre": result.r2_pre,
-        "r2_post": result.r2_post,
-        "delta_r2": result.empirical_metrics_delta.get("delta_r2"),
-
-        "chow_F": result.F_stat,
-        "chow_p": result.p_val,
-        "chow_significant": result.p_val < 0.05,
-
-        "pre_len": len(result.pre),
-        "post_len": len(result.post),
-    }
-
 def build_failure_row(ticker, inclusion_date, window, status, error):
     """Generate a failure row, with verbose description of the error."""
     return {
@@ -210,10 +174,13 @@ def build_failure_row(ticker, inclusion_date, window, status, error):
 
 def save_results(results, output_filepath):
     """Save the results in a csv file."""
-    output_file = Path(output_filepath)
+    output_file : Path
+    if output_filepath is str:
+        output_file = Path(output_filepath)
+
     output_file.parent.mkdir(parents=True, exist_ok=True)
 
-    results.to_csv(output_file, index=False)
+    results.to_csv(output_filepath, index=False)
 
-    print(f"\nSaved results to: {output_file}")
+    print(f"\nSaved results to: {output_filepath}")
     print(results)

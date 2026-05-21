@@ -46,3 +46,38 @@ class EventStudyResult:
 
     # add a method to_dict_summary:
     # it should generate a dictionary from the event study result params.
+
+    def to_summary_dict(self, ticker: str, inclusion_date: str, window_days: int) -> dict :
+        """
+            Generate a dictionary to obtain the results from the results dataclass along with a success status
+            :param ticker: str
+            :param inclusion_date: str
+            :param window_days: int
+            :return: dict
+        """
+        return {
+            "ticker": ticker,
+            "inclusion_date": inclusion_date,
+            "window_days": window_days,
+            "status": "success",
+            "error": "",
+
+            "rho_pre": self.rho_pre,
+            "rho_post": self.rho_post,
+            "delta_rho": self.empirical_metrics_delta.get("delta_rho"),
+
+            "beta_pre": self.beta_pre,
+            "beta_post": self.beta_post,
+            "delta_beta": self.empirical_metrics_delta.get("delta_beta"),
+
+            "r2_pre": self.r2_pre,
+            "r2_post": self.r2_post,
+            "delta_r2": self.empirical_metrics_delta.get("delta_r2"),
+
+            "chow_F": self.F_stat,
+            "chow_p": self.p_val,
+            "chow_significant": self.p_val < 0.05,
+
+            "pre_len": len(self.pre),
+            "post_len": len(self.post),
+        }

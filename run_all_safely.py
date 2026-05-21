@@ -78,7 +78,7 @@ def main():
             })
 
         else:
-            # this part specifically should be rafctored.
+            # this part specifically should be rafactored.
             logs.append({
                 "ticker": ticker,
                 "inclusion_date": inclusion_date,
