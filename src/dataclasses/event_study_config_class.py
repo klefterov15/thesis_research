@@ -1,5 +1,6 @@
 # stores global variables/params for computation
 from dataclasses import dataclass
+from src.enums.event_type import EventType
 
 @dataclass
 class EventStudyConfig :
@@ -32,5 +33,6 @@ class EventStudyConfig :
     run_simulation: bool = False
     make_plots: bool = False
     store_paths: bool = False
+    event_type: EventType = EventType.INCLUSION
     # realised_corr_pre: float | None = None
     # realised_corr_post: float | None = None
