@@ -21,7 +21,7 @@ def extract_extreme_rho(filename: str):
         output_file = output_file[
             ((output_file['delta_rho'] > 0.4) & (output_file['window_days'] == 504)) |
             ((output_file['delta_rho'] < -0.4) & (output_file['window_days'] == 504))
-        ]
+            ]
 
         output_str = "results/extreme_rho.csv"
         Path(output_str).parent.mkdir(parents=True, exist_ok=True)
@@ -49,6 +49,7 @@ def parse_mixed_inclusion_date(date_value) -> pd.Timestamp:
     # Otherwise directly convert to pd.datetime :
     return pd.to_datetime(date_str, format='%d-%m-%Y', errors='coerce')
 
+
 def avg_delta_per_year(filename: str) -> pd.DataFrame:
     """
     Compute the average delta_rho per year
@@ -57,14 +58,14 @@ def avg_delta_per_year(filename: str) -> pd.DataFrame:
     """
 
     df = pd.read_csv(filename)
-    df = df.filter(items=["ticker","inclusion_date" ,"delta_rho"])
-    if df.empty :
+    df = df.filter(items=["ticker", "date", "delta_rho"])
+    if df.empty:
         raise ValueError("No data for delta_rho found")
 
-    df_copy = df.dropna().copy()
+    df_copy = df.dropna(subset=["date", "delta_rho"]).copy()
     # Not certain if a copy is needed in this case, but I played it safe
-    df_copy["inclusion_date"]=df_copy["inclusion_date"].apply(parse_mixed_inclusion_date)
-    df_copy["year"] = df_copy["inclusion_date"].dt.year
+    df_copy["date"] = df_copy["date"].apply(parse_mixed_inclusion_date)
+    df_copy["year"] = df_copy["date"].dt.year
 
     # Compute average delta_rho per year using .agg()
     df_avg_yearly = (
@@ -73,34 +74,42 @@ def avg_delta_per_year(filename: str) -> pd.DataFrame:
         .groupby("year", as_index=False)
         .agg(
             avg_delta_rho=("delta_rho", "mean"),
+            std_delta_rho=("delta_rho", "std"),
             count=("delta_rho", "count"),
         )
         .sort_values("year")
     )
 
+    df_avg_yearly["std_delta_rho"] = df_avg_yearly["std_delta_rho"].fillna(0)
     return df_avg_yearly
 
-# should be placed in diagram class.
-def plot_delta_rho_per_year(dataframe_avg_rho : pd.DataFrame,
-                            filename: str = "delta_rho_per_year_plot", # this line needs Change!
-                            output_dir: str = "diagrams"):             # this line needs Change!
-    """Generate a histogram of delta_rho per year
-    :param dataframe_avg_rho: pd.DataFrame
-    :param filename: string
-    :param output_dir: string
+
+def plot_delta_rho_per_year(
+        dataframe_avg_rho: pd.DataFrame,
+        filename: str = "delta_rho_per_year_plot",
+        output_dir: str = "diagrams"
+):
+    """
+    Generate a bar plot of average delta_rho per year with standard deviation error bars.
+
+    :param dataframe_avg_rho: DataFrame containing year, avg_delta_rho, std_delta_rho.
+    :param filename: Output filename without extension.
+    :param output_dir: Directory where the plot will be saved.
     :return: None
     """
-    # Specify where to store the file
     path_out = Path(output_dir) / f"{filename}.png"
     path_out.parent.mkdir(parents=True, exist_ok=True)
 
-
     df_plot = dataframe_avg_rho.sort_values("year").copy()
+
     plt.figure(figsize=(12, 6))
 
     bars = plt.bar(
         df_plot["year"].astype(str),
-        df_plot["avg_delta_rho"]
+        df_plot["avg_delta_rho"],
+        yerr=df_plot["std_delta_rho"],
+        capsize=5,
+        label="Average Δρ ± 1 std"
     )
 
     plt.axhline(
@@ -117,12 +126,6 @@ def plot_delta_rho_per_year(dataframe_avg_rho : pd.DataFrame,
         fontsize=8
     )
 
-    plt.axhline(
-        0,
-        linestyle="--",
-        linewidth=1.5,
-        label="No average change"
-    )
     plt.title("Average Δρ by Inclusion Year")
     plt.xlabel("Inclusion year")
     plt.ylabel("Average Δρ = ρ_post - ρ_pre")
@@ -133,6 +136,7 @@ def plot_delta_rho_per_year(dataframe_avg_rho : pd.DataFrame,
     plt.savefig(path_out, dpi=150, bbox_inches="tight")
     plt.show()
 
+
 def avg_delta_beta_per_year(filename: str) -> pd.DataFrame:
     """
     Compute the average delta_beta per year
@@ -141,13 +145,13 @@ def avg_delta_beta_per_year(filename: str) -> pd.DataFrame:
     """
     # This function mimics the behaviour of avg_delta_rho_per_year
     df = pd.read_csv(filename)
-    df = df.filter(items=["ticker","inclusion_date" ,"delta_beta"])
-    if df.empty :
+    df = df.filter(items=["ticker", "date", "delta_beta"])
+    if df.empty:
         raise ValueError("No data for delta_beta found")
 
-    df_copy = df.dropna().copy()
-    df_copy["inclusion_date"] = df_copy["inclusion_date"].apply(parse_mixed_inclusion_date)
-    df_copy["year"]= df_copy["inclusion_date"].dt.year
+    df_copy = df.dropna(subset=["date", "delta_beta"]).copy()
+    df_copy["date"] = df_copy["date"].apply(parse_mixed_inclusion_date)
+    df_copy["year"] = df_copy["date"].dt.year
 
     df_avg_yearly = (
         df_copy
@@ -155,34 +159,43 @@ def avg_delta_beta_per_year(filename: str) -> pd.DataFrame:
         .groupby("year", as_index=False)
         .agg(
             avg_delta_beta=("delta_beta", "mean"),
-            count=("delta_beta", "count"), # this may be in handy for some statistics later
+            std_delta_beta=("delta_beta", "std"),
+            count=("delta_beta", "count"),  # this may be in handy for some statistics later
         )
         .sort_values("year")
     )
 
+    df_avg_yearly["std_delta_beta"] = df_avg_yearly["std_delta_beta"].fillna(0)
+
     return df_avg_yearly
 
-# should be placed in diagram class.
-def plot_delta_beta_per_year(dataframe_avg_beta : pd.DataFrame,
-                             filename: str = "delta_beta_per_year_plot",
-                             output_dir: str = "diagrams"
-                             ):
+
+def plot_delta_beta_per_year(
+        dataframe_avg_beta: pd.DataFrame,
+        filename: str = "delta_beta_per_year_plot",
+        output_dir: str = "diagrams"
+):
     """
-    Compute the average delta_beta per year.
-    :param dataframe_avg_beta: pd.DataFrame
-    :param filename: string
-    :param output_dir: string
+    Generate a bar plot of average delta_beta per year with standard deviation error bars.
+
+    :param dataframe_avg_beta: DataFrame containing year, avg_delta_beta, std_delta_beta.
+    :param filename: Output filename without extension.
+    :param output_dir: Directory where the plot will be saved.
     :return: None
     """
-
     path_out = Path(output_dir) / f"{filename}.png"
     path_out.parent.mkdir(parents=True, exist_ok=True)
 
     df_plot = dataframe_avg_beta.sort_values("year").copy()
+
     plt.figure(figsize=(12, 6))
+
     bars = plt.bar(
         df_plot["year"].astype(str),
-        df_plot["avg_delta_beta"]
+        df_plot["avg_delta_beta"],
+        yerr=df_plot["std_delta_beta"],
+        capsize=5,
+        label="Average Δβ ± 1 std"
     )
 
     plt.axhline(
@@ -199,12 +212,6 @@ def plot_delta_beta_per_year(dataframe_avg_beta : pd.DataFrame,
         fontsize=8
     )
 
-    plt.axhline(
-        0,
-        linestyle="--",
-        linewidth=1.5,
-        label="No average change"
-    )
     plt.title("Average Δβ by Inclusion Year")
     plt.xlabel("Inclusion year")
     plt.ylabel("Average Δβ = beta_post - beta_pre")
@@ -214,4 +221,3 @@ def plot_delta_beta_per_year(dataframe_avg_beta : pd.DataFrame,
     plt.tight_layout()
     plt.savefig(path_out, dpi=150, bbox_inches="tight")
     plt.show()
-

@@ -27,7 +27,7 @@ def main():
 
     if "status" in df_results.columns:
         successful_results = df_results[
-            df_results["status"] == "successful"
+            df_results["status"] == "success"
             ].dropna(subset=["delta_rho"])
     else :
         successful_results = df_results.dropna(subset=["delta_rho"])
