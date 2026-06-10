@@ -8,13 +8,10 @@ from src.enums.event_type import EventType
 from src.event_study_runner import EventStudyRunner
 
 from src.utils.fetch_data import download_data
-# from src.utils.refine_utils import extract_extreme_rho
 
-# REMOVE AND MERGE WITH MAIN()
-# In the form that it is now this should be removed
 def run_batch_experiment(
-    csv_path: str | Path,
-    output_path: str | Path = "results/window_correlation_results.csv",
+    csv_path: str,
+    output_path: str = "results/window_correlation_results.csv",
     etf_ticker: str = "SPY",
     window_list: list[int] | None = None,
     roll_window: int = 60,
@@ -24,12 +21,13 @@ def run_batch_experiment(
     """
     Main batch runner function.
     It downloads data, obtains empirical metrics, generates results and saves in a dedicated file.
+    :param event_type: enumerator
     :param csv_path: string
     :param output_path: string
     :param etf_ticker: string
     :param window_list: array
-    :param roll_window: integer
-    :param simulations: integer
+    :param roll_window: int
+    :param simulations: int
     :return: pd.Dataframe
     """
     # load_data
@@ -176,11 +174,8 @@ def build_failure_row(ticker, inclusion_date, window, status, error):
 
 def save_results(results, output_filepath):
     """Save the results in a csv file."""
-    output_file  = output_filepath
-    if output_filepath is str:
-        output_file = Path(output_filepath)
-
-    output_file.parent.mkdir(parents=True, exist_ok=True)
+    output_filepath = Path(output_filepath).resolve()
+    output_filepath.parent.mkdir(parents=True, exist_ok=True)
 
     results.to_csv(output_filepath, index=False)
 
