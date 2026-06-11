@@ -1,188 +1,298 @@
 import gc
-
 from pathlib import Path
+
 import pandas as pd
 
+from src.dataclasses.event_study_batch_config import EventStudyBatchConfig
 from src.dataclasses.event_study_config_class import EventStudyConfig
 from src.enums.event_type import EventType
 from src.event_study_runner import EventStudyRunner
-
 from src.utils.fetch_data import download_data
-# from src.utils.refine_utils import extract_extreme_rho
 
-# REMOVE AND MERGE WITH MAIN()
-# In the form that it is now this should be removed
-def run_batch_experiment(
-    csv_path: str | Path,
-    output_path: str | Path = "results/window_correlation_results.csv",
-    etf_ticker: str = "SPY",
-    window_list: list[int] | None = None,
-    roll_window: int = 60,
-    simulations: int = 0,
-    event_type: EventType = EventType.INCLUSION,
-):
+
+def run_batch_experiment(config: EventStudyBatchConfig) -> pd.DataFrame:
     """
-    Main batch runner function.
-    It downloads data, obtains empirical metrics, generates results and saves in a dedicated file.
-    :param csv_path: string
-    :param output_path: string
-    :param etf_ticker: string
-    :param window_list: array
-    :param roll_window: integer
-    :param simulations: integer
-    :return: pd.Dataframe
+    Run a batch event-study experiment.
+
+    This function:
+    1. Loads the event CSV.
+    2. Validates and normalizes the event data.
+    3. Downloads stock/ETF data once per event.
+    4. Runs the event study for each requested window.
+    5. Stores both successful and failed results.
+    6. Saves the final result DataFrame to CSV.
+
+    :param config: Batch-level event study configuration.
+    :return: Result DataFrame.
     """
-    # load_data
-    if window_list is None:
-        window_list = [63, 126, 252, 504]
+    max_window = max(config.window_list)
 
-    max_window = max(window_list)
-
-    events_df = load_events(csv_path)
-    events_df = validate_events_dataframe(events_df)
+    events_df = load_events(config.csv_path)
+    events_df = validate_events_dataframe(
+        events_df,
+        event_date_column=config.event_date_column,
+    )
 
     results = []
 
     for row in events_df.itertuples(index=False):
         ticker = row.ticker
-        inclusion_date = row.inclusion_date
+        event_date = row.event_date
 
         try:
-            raw,t_star = download_event_data(
-                inclusion_date, max_window, ticker, etf_ticker
+            raw, t_star = download_event_data(
+                event_date=event_date,
+                max_window=max_window,
+                ticker=ticker,
+                etf_ticker=config.etf_ticker,
             )
 
-        except Exception as e:
+        except Exception as error:
+            print(f"FAILED DOWNLOAD: {ticker} | {event_date} | {error}")
 
-            print(f"FAILED DOWNLOAD: {ticker} | {inclusion_date} | {e}")
-
-            for w in window_list:
-
+            for window in config.window_list:
                 results.append(
-                    build_failure_row(ticker, inclusion_date,w, "failed_download", e)
+                    build_failure_row(
+                        ticker=ticker,
+                        event_date=event_date,
+                        window=window,
+                        status="download_failed",
+                        error=error,
+                        event_type=config.event_type,
+                    )
                 )
+
             continue
 
-        for window in window_list:
+        for window in config.window_list:
             try:
                 result = run_single_window(
-                    ticker, inclusion_date,
-                    window, etf_ticker,
-                    roll_window, simulations,
-                    raw, t_star
+                    ticker=ticker,
+                    event_date=event_date,
+                    window=window,
+                    etf_ticker=config.etf_ticker,
+                    roll_window=config.roll_window,
+                    simulations=config.simulations,
+                    raw=raw,
+                    t_star=t_star,
+                    event_type=config.event_type,
+                    run_simulation=config.run_simulation,
+                    make_plots=config.make_plots,
+                    store_paths=config.store_paths,
                 )
-                results.append(
-                    result.to_summary_dict(event_type,ticker, inclusion_date, window)
-                )
-            except Exception as e:
-                print(f"FAILED: {ticker} | {inclusion_date} | {window}d | {e}")
 
                 results.append(
-                    build_failure_row(ticker,inclusion_date, window, "run_failed", e)
+                    result.to_summary_dict(
+                        event_type=config.event_type,
+                        ticker=ticker,
+                        event_date=event_date,
+                        window_days=window,
+                    )
+                )
+
+            except Exception as error:
+                print(f"FAILED: {ticker} | {event_date} | {window}d | {error}")
+
+                results.append(
+                    build_failure_row(
+                        ticker=ticker,
+                        event_date=event_date,
+                        window=window,
+                        status="run_failed",
+                        error=error,
+                        event_type=config.event_type,
+                    )
                 )
 
             gc.collect()
 
     results_df = pd.DataFrame(results)
-    save_results(results_df, output_path)
+    save_results(results_df, config.output_path)
 
     return results_df
 
-def load_events(csv_filepath:str,) -> pd.DataFrame:
+
+def load_events(csv_filepath: str) -> pd.DataFrame:
     """
-    load the csv file
-    :param csv_filepath: string
-    :return: pd.DataFrame
+    Load the events CSV file.
+
+    :param csv_filepath: Path to the CSV file.
+    :return: Loaded DataFrame.
     """
     if csv_filepath is None:
-        raise FileNotFoundError("Cannot read None value for the csv file!")
-    events_df = pd.read_csv(csv_filepath)
+        raise FileNotFoundError("Cannot read None value for the CSV file.")
 
-    return events_df
+    csv_path = Path(csv_filepath)
+
+    if not csv_path.exists():
+        raise FileNotFoundError(f"CSV file not found: {csv_path}")
+
+    return pd.read_csv(csv_path)
 
 
-def validate_events_dataframe(df: pd.DataFrame) -> pd.DataFrame:
+def validate_events_dataframe(
+    df: pd.DataFrame,
+    event_date_column: str,
+) -> pd.DataFrame:
     """
-    Normalize the column names of the events dataframe.
-    This function also plays the role of a checker for null values in some important columns
-    :param df: pd.DataFrame
-    :return: pd.DataFrame
+    Validate and normalize the events DataFrame.
+
+    Required input columns:
+        - ticker
+        - event_date_column from EventStudyBatchConfig
+
+    Output columns:
+        - ticker
+        - event_date
+
+    :param df: Input events DataFrame.
+    :param event_date_column: Name of the column containing the event date.
+    :return: Normalized DataFrame.
     """
-    if 'ticker' not in df.columns:
-        raise LookupError("Ticker column is missing!")
+    if "ticker" not in df.columns:
+        raise LookupError("Ticker column is missing.")
 
-    if 'inclusion_date' not in df.columns:
-        if 'incl_date' not in df.columns:
-            raise LookupError("Inclusion date column is missing!")
-        df = df.rename(columns={"incl_date": "inclusion_date"})
+    if event_date_column not in df.columns:
+        raise LookupError(f"Event date column is missing: {event_date_column}")
 
-    if  df['ticker'].isnull().any():
-        raise LookupError("Ticker is null!")
+    df = df.rename(columns={event_date_column: "event_date"}).copy()
 
-    if df['inclusion_date'].isnull().any():
-        raise LookupError("Inclusion date contains values equal to null!")
+    if df["ticker"].isnull().any():
+        raise LookupError("Ticker column contains null values.")
+
+    if df["event_date"].isnull().any():
+        raise LookupError("Event date column contains null values.")
+
+    df["ticker"] = df["ticker"].astype(str).str.strip()
+    df["event_date"] = df["event_date"].astype(str).str.strip()
+
+    if (df["ticker"] == "").any():
+        raise LookupError("Ticker column contains empty values.")
+
+    if (df["event_date"] == "").any():
+        raise LookupError("Event date column contains empty values.")
 
     return df
 
 
+def download_event_data(
+    event_date: str,
+    max_window: int,
+    ticker: str,
+    etf_ticker: str = "SPY",
+):
+    """
+    Download stock and ETF data around the event date.
 
-def download_event_data( inclusion_date, max_window : int, ticker:str, etf_ticker:str = 'SPY') :
+    :param event_date: Event date.
+    :param max_window: Largest event window.
+    :param ticker: Stock ticker.
+    :param etf_ticker: ETF ticker.
+    :return: Raw price DataFrame and event timestamp.
     """
-    Download the data if it isn't downloaded.
-    :param inclusion_date: str
-    :param max_window: int
-    :param ticker: str
-    :param etf_ticker: str
-    :return: pd.DataFrame, pd.Timestamp
-    """
-    raw, t_star =  download_data(
+    raw, t_star = download_data(
         ticker,
         etf_ticker,
-        inclusion_date,
-        max_window
+        event_date,
+        max_window,
     )
 
     return raw, t_star
 
-def run_single_window(ticker, date, window, etf_ticker, roll_window, simulations, raw, t_star) :
-    """Do a single window empirical computation for a given ticker and inclusion date."""
-    print(f"Running {ticker} | {date} | {window}d")
+
+def run_single_window(
+    ticker: str,
+    event_date: str,
+    window: int,
+    etf_ticker: str,
+    roll_window: int,
+    simulations: int,
+    raw: pd.DataFrame,
+    t_star: pd.Timestamp,
+    event_type: EventType,
+    run_simulation: bool = False,
+    make_plots: bool = False,
+    store_paths: bool = False,
+):
+    """
+    Run one event-study window for a given ticker and event date.
+
+    :param ticker: Stock ticker.
+    :param event_date: Event date.
+    :param window: Event window length.
+    :param etf_ticker: ETF ticker.
+    :param roll_window: Rolling correlation window.
+    :param simulations: Number of simulations.
+    :param raw: Raw downloaded price data.
+    :param t_star: Parsed event timestamp.
+    :param event_type: Inclusion or exclusion event type.
+    :param run_simulation: Whether to run GBM simulation.
+    :param make_plots: Whether to generate event-study plots.
+    :param store_paths: Whether to store simulated paths.
+    :return: EventStudyResult.
+    """
+    print(f"Running {ticker} | {event_date} | {window}d")
 
     config = EventStudyConfig(
         stock_ticker=ticker,
         etf_ticker=etf_ticker,
-        inclusion_date=date,
+        inclusion_date=event_date,  # Temporary name; conceptually this is event_date.
         windows_days=window,
         roll_window=roll_window,
         simulations=simulations,
-        run_simulation=False,
-        make_plots=False,
-        store_paths=False,
+        run_simulation=run_simulation,
+        make_plots=make_plots,
+        store_paths=store_paths,
+        event_type=event_type,
     )
+
     runner = EventStudyRunner(config)
     result = runner.run(raw=raw, t_star=t_star)
 
     return result
 
-def build_failure_row(ticker, inclusion_date, window, status, error):
-    """Generate a failure row, with verbose description of the error."""
+
+def build_failure_row(
+    ticker: str,
+    event_date: str,
+    window: int,
+    status: str,
+    error: Exception,
+    event_type: EventType,
+) -> dict:
+    """
+    Generate a failure row with verbose error information.
+
+    :param ticker: Stock ticker.
+    :param event_date: Event date.
+    :param window: Event window length.
+    :param status: Failure status.
+    :param error: Raised exception.
+    :param event_type: Inclusion or exclusion event type.
+    :return: Failure result dictionary.
+    """
     return {
         "ticker": ticker,
-        "inclusion_date": inclusion_date,
+        "event_type": event_type.value,
+        "event_date": event_date,
         "window_days": window,
         "status": status,
         "error": str(error),
     }
 
-def save_results(results, output_filepath):
-    """Save the results in a csv file."""
-    output_file  = output_filepath
-    if output_filepath is str:
-        output_file = Path(output_filepath)
 
-    output_file.parent.mkdir(parents=True, exist_ok=True)
+def save_results(results: pd.DataFrame, output_filepath: str) -> None:
+    """
+    Save result DataFrame to CSV.
 
-    results.to_csv(output_filepath, index=False)
+    :param results: Results DataFrame.
+    :param output_filepath: Output CSV path.
+    :return: None.
+    """
+    output_path = Path(output_filepath).resolve()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    print(f"\nSaved results to: {output_filepath}")
+    results.to_csv(output_path, index=False)
+
+    print(f"\nSaved results to: {output_path}")
     print(results)

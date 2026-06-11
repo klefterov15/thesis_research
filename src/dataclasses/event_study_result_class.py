@@ -44,21 +44,26 @@ class EventStudyResult:
     realised_corr_pre: Optional[float] = None
     realised_corr_post: Optional[float] = None
 
-    # add a method to_dict_summary:
-    # it should generate a dictionary from the event study result params.
 
-    def to_summary_dict(self, event_type: EventType,ticker: str, date: str, window_days: int) -> dict :
+    def to_summary_dict(
+            self,
+            event_type: EventType,
+            ticker: str,
+            event_date: str,
+            window_days: int
+    ) -> dict :
         """
             Generate a dictionary to obtain the results from the results dataclass along with a success status
-            :param ticker: str
-            :param inclusion_date: str
+            :param event_type: EventType (enumerator)
+            :param event_date: date of the event (datetime string)
+            :param ticker: string
             :param window_days: int
             :return: dict
         """
         return {
             "ticker": ticker,
             "event_type": event_type.value,
-            "date": date,
+            "event_date": event_date,
             "window_days": window_days,
             "status": "success",
             "error": "",
@@ -77,7 +82,7 @@ class EventStudyResult:
 
             "chow_F": self.F_stat,
             "chow_p": self.p_val,
-            "chow_significant": self.p_val < 0.05,
+            "chow_significant": self.p_val < 0.05 if pd.notna(self.p_val) else None,
 
             "pre_len": len(self.pre),
             "post_len": len(self.post),
