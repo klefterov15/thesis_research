@@ -1,11 +1,11 @@
 import yfinance as yf
 import pandas as pd
-from src.utils.refine_utils import parse_mixed_inclusion_date
+from src.utils.refine_utils import parse_mixed_event_date
 
 
-def download_data(stock_ticker, etf_ticker, inclusion_date, window_days):
+def download_data(stock_ticker, etf_ticker, event_date, window_days):
 
-    t_star = parse_mixed_inclusion_date(inclusion_date)
+    t_star = parse_mixed_event_date(event_date)
     t_star  = pd.Timestamp(t_star)
     t_start = t_star - pd.DateOffset(days=int(window_days * 1.8))
     t_end   = t_star + pd.DateOffset(days=int(window_days * 1.8))
@@ -26,7 +26,7 @@ def download_data(stock_ticker, etf_ticker, inclusion_date, window_days):
     if raw.empty:
         raise ValueError(
             f"No usable price data returned for {stock_ticker} and {etf_ticker} "
-            f"around event date {inclusion_date}."
+            f"around event date {event_date}."
         )
 
     missing_cols = {"Stock", "ETF"} - set(raw.columns)
