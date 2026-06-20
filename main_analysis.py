@@ -1,15 +1,11 @@
 import argparse
 import gc
 
-from src.event_study_runner import EventStudyRunner
+from src.runner.event_study_runner import EventStudyRunner
 from src.dataclasses.event_study_config_class import EventStudyConfig
 from src.dataclasses.event_study_result_class import EventStudyResult
 
 # KEEP
-# Didn't review, but all hardcoded logic should be removed.
-# Review Later !
-# Should be placed in an appropriate class and should be refactored.
-
 def cleanup(runner : EventStudyRunner, result: EventStudyResult) -> None:
     del runner
     del result
