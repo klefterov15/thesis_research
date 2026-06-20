@@ -6,7 +6,7 @@ import pandas as pd
 from src.dataclasses.event_study_batch_config import EventStudyBatchConfig
 from src.dataclasses.event_study_config_class import EventStudyConfig
 from src.enums.event_type import EventType
-from src.event_study_runner import EventStudyRunner
+from src.runner.event_study_runner import EventStudyRunner
 from src.utils.fetch_data import download_data
 
 
@@ -38,7 +38,8 @@ def run_batch_experiment(config: EventStudyBatchConfig) -> pd.DataFrame:
     for row in events_df.itertuples(index=False):
         ticker = row.ticker
         event_date = row.event_date
-
+        assert isinstance(event_date, str)
+        assert isinstance(ticker, str)
         try:
             raw, t_star = download_event_data(
                 event_date=event_date,
@@ -295,4 +296,4 @@ def save_results(results: pd.DataFrame, output_filepath: str) -> None:
     results.to_csv(output_path, index=False)
 
     print(f"\nSaved results to: {output_path}")
-    print(results)
+    print(results) # ignore

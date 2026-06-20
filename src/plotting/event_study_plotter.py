@@ -31,8 +31,10 @@ def plot_results(raw, pre, post, roll_corr, paths_stock, paths_etf,
 
     norm_stock = raw["Stock"] / base_stock * 100
     norm_etf   = raw["ETF"]   / base_etf   * 100
-    ymin = min(norm_stock.min(), norm_etf.min()) * 0.95
-    ymax = max(norm_stock.max(), norm_etf.max()) * 1.05
+    assert isinstance(norm_stock, float)
+    assert isinstance(norm_etf, float)
+    ymin = min(norm_stock.min(), norm_etf.min()) * 0.95 #type: ignore
+    ymax = max(norm_stock.max(), norm_etf.max()) * 1.05 #type: ignore
 
     ax1.plot(norm_stock.index, norm_stock, lw=1.5, color="#534AB7", label=stock_ticker)
     ax1.plot(norm_etf.index,   norm_etf,   lw=1.5, color="#1D9E75", label=etf_ticker, alpha=0.8)
